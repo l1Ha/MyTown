@@ -18,6 +18,9 @@
     greens: { name: '蔬菜', tex: 'cropGreens', h: [0.35, 0.5], spacing: 0.85, planes: 2, ground: 0x443a2c, canopy: 0x4a6f36 },
   };
 
+  /** 田面贴图的基准色：顶点色是相对这个基准的倍率，不是绝对颜色 */
+  const FIELD_BASE = new THREE.Color(0x5a763a);
+
   /** 各作物在四季中的形态：s = 尺寸系数，c = 颜色 */
   const SEASON_RULES = {
     rice: {
@@ -242,7 +245,7 @@
       // 田面用"草"的贴图而不是"土"的贴图：卫星图上田里是庄稼的冠层，
       // 用深褐色的土壤贴图，整片村子四周看着像刚翻过的裸地。
       const fieldT = MT.texture.cloneTex('grass', 1, 1);
-      const GRASS_BASE = new THREE.Color(0x5a763a);
+      const GRASS_BASE = FIELD_BASE;
       const plotTints = {};
       const tintOf = (crop) => {
         if (plotTints[crop]) return plotTints[crop];
@@ -286,6 +289,7 @@
 
       const sampleY = (x, z) => this.terrain.heightAt(x, z);
 
+      const plotSpans = [];
       let paddyIdx = 0;
       for (const p of this.plots) {
         const x0 = p.x - p.w / 2, x1 = p.x + p.w / 2;
@@ -299,6 +303,8 @@
         // 地面（细分网格，贴合地形）
         const segX = Math.max(2, Math.round(p.w / 8)), segZ = Math.max(2, Math.round(p.d / 8));
         const base = vBase;
+        // 记下这块田的基准顶点色（倍率）与区间，四季切换时只改需要变色的田
+        plotSpans.push({ p, start: base, count: (segX + 1) * (segZ + 1), pv, mul, tint });
         for (let j = 0; j <= segZ; j++) {
           for (let i = 0; i <= segX; i++) {
             const x = lerp(x0, x1, i / segX), z = lerp(z0, z1, j / segZ);
@@ -390,6 +396,9 @@
       this.fieldMat = fieldMat;
       const fields = mkMesh({ pos: posArr, uv: uvArr, nor: norArr, idx: idxArr, col: colArr }, fieldMat, '田块');
       this.group.add(fields);
+      // 记住每块田在合并几何里的顶点色区间，四季时按作物重新上色
+      this._fieldGeo = fields.geometry;
+      this._plotSpans = plotSpans;
       const ridgeMat = new THREE.MeshStandardMaterial({ map: ridgeT, vertexColors: true, roughness: 1.0, color: 0xa07a52 });
       this.ridgeMat = ridgeMat;
       const ridges = mkMesh(ridgeArr, ridgeMat, '田埂');
@@ -682,20 +691,44 @@
           return col;
         }, () => rule.s);
       }
-      // 田块地面颜色：顶点色已是作物冠层色，这里只做轻微的季节亮度/色调
+      // 田块地面颜色：田面贴图本身是暗绿的草皮，顶点色是"相对草地基准色"的倍率，
+      // 这里只做整体季节明暗微调，夏季保持基准不动（卫星图上田块是连续的深绿）。
       if (this.fieldMat) {
         const gc = {
           spring: 0xeef2e0, summer: 0xffffff, autumn: 0xf8ecd8, winter: 0xd9d8cc,
         }[key];
-        const c = new THREE.Color(gc);
-        this.fieldMat.color.copy(c);
-        this.ridgeMat.color.setHex(season === 'winter' ? 0xcfc6b0 : 0xa89670);
+        this.fieldMat.color.setHex(gc);
       }
-      // 秧田水色：夏天稻田长满秧苗，水面只剩暗绿缝隙反光——
-      // 这里会覆盖 _buildPlots 里的初始色，四季都要压住，别再回到浅薄荷色
+      if (this.ridgeMat) this.ridgeMat.color.setHex(key === 'winter' ? 0xcfc6b0 : 0xa89670);
+      // 秧田地面：春/夏保持插秧时的深绿；秋收后是暖金色稻茬，冬天是干枯灰褐色。
+      // 只改秧田顶点色，旱田保持原样——避免整片田被提亮（v110 的教训）。
+      if (this._fieldGeo && this._plotSpans) {
+        const col = this._fieldGeo.attributes.color;
+        const c = new THREE.Color();
+        // 目标色是"田面最终呈现色"，除以草地基准色得到顶点倍率（线性空间）
+        const target = { autumn: 0xa8894e, winter: 0x7d6a4d }[key];
+        for (const sp of this._plotSpans) {
+          if (!sp.p.paddy) continue;
+          let r, g, b;
+          if (target !== undefined) {
+            c.setHex(target);
+            const k = sp.pv * (key === 'winter' ? 0.78 : 0.82);
+            r = (c.r / FIELD_BASE.r) * k;
+            g = (c.g / FIELD_BASE.g) * k;
+            b = (c.b / FIELD_BASE.b) * k;
+          } else {
+            const k = sp.pv * sp.mul;
+            r = sp.tint.r * k; g = sp.tint.g * k; b = sp.tint.b * k;
+          }
+          for (let i = sp.start; i < sp.start + sp.count; i++) col.setXYZ(i, r, g, b);
+        }
+        col.needsUpdate = true;
+      }
+      // 秧田水：春灌/夏长时保留水面；秋收后放水、冬天干田，露出金色/灰褐田面
       if (this.paddyWater) {
         const wc = { spring: 0x35503f, summer: 0x27422f, autumn: 0x44543c, winter: 0x565e56 }[key];
         this.paddyWater.material.color.setHex(wc);
+        this.paddyWater.visible = (key === 'spring' || key === 'summer');
       }
     }
 
