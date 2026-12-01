@@ -499,11 +499,14 @@
         shader.uniforms.uRoadT = { value: roadT };
         shader.uniforms.uSandT = { value: sandT };
         shader.uniforms.uScale = { value: 1.0 };
+        // 枯草程度：0=春/夏，秋冬把草皮往灰黄方向拉（只作用于草皮权重）
+        shader.uniforms.uDry = { value: mat.userData.dryValue || 0 };
+        mat.userData.uDry = shader.uniforms.uDry;
         shader.vertexShader = 'varying vec3 vSplat;\nvarying vec3 vWPos;\n' + shader.vertexShader
           .replace('#include <color_vertex>', '#include <color_vertex>\n  vSplat = vColor;')
           .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
         shader.fragmentShader =
-          'varying vec3 vSplat;\nvarying vec3 vWPos;\nuniform sampler2D uSoilT;\nuniform sampler2D uRoadT;\nuniform sampler2D uSandT;\nuniform float uScale;\n' +
+          'varying vec3 vSplat;\nvarying vec3 vWPos;\nuniform sampler2D uSoilT;\nuniform sampler2D uRoadT;\nuniform sampler2D uSandT;\nuniform float uScale;\nuniform float uDry;\n' +
           'float _h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453123); }\n' +
           'float _vn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);\n' +
           '  float a=_h21(i), b=_h21(i+vec2(1.0,0.0)), c=_h21(i+vec2(0.0,1.0)), d=_h21(i+vec2(1.0,1.0));\n' +
@@ -537,6 +540,9 @@
                 vec3 fieldTint = mix(fieldA, fieldB, blkA);
                 fieldTint = mix(fieldTint, fieldC, smoothstep(0.55, 0.92, blkB) * 0.7);
                 texelColor.rgb *= mix(vec3(1.0), fieldTint, mGrass * 0.82);
+                // 入冬草皮枯黄：按草皮权重去饱和 + 偏暖灰，土路/田地颜色不动
+                float _lum = dot(texelColor.rgb, vec3(0.299, 0.587, 0.114));
+                texelColor.rgb = mix(texelColor.rgb, vec3(_lum) * vec3(1.10, 1.02, 0.84), uDry * mGrass);
                 diffuseColor *= texelColor;
               #endif
             `);
@@ -683,6 +689,23 @@
         meshes.push(mesh);
       }
       return meshes;
+    }
+
+    /** 季节地表色：冬季草皮发灰、秋季偏暖；只调材质整体色，不动贴图与顶点色 */
+    setSeason(season) {
+      const tint = {
+        spring: 0xb9c8a4,
+        summer: 0xb9c8a4,
+        autumn: 0xc4bc94,
+        winter: 0xbcb28e,
+      }[season] || 0xb9c8a4;
+      const dry = { spring: 0, summer: 0, autumn: 0.16, winter: 0.5 }[season] || 0;
+      if (this.mesh && this.mesh.material) {
+        const mat = this.mesh.material;
+        mat.color.setHex(tint);
+        mat.userData.dryValue = dry;
+        if (mat.userData.uDry) mat.userData.uDry.value = dry;
+      }
     }
 
     /* ---------- 每帧更新（水波） ---------- */

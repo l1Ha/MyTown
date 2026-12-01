@@ -76,6 +76,7 @@
       this._initScene();
       this.terrain = new MT.Terrain({ rng: new MT.RNG(20240715), quality: this.quality });
       this.scene.add(this.terrain.group);
+      this.terrain.setSeason(this.sky.season);
       this.player.terrain = this.terrain;
       this.player.spawnAt(19, 30, 0.12);   // 站在村道正中间（面向北，朝村口大槐树）
 
@@ -397,6 +398,7 @@
      * ========================================================= */
     setSeason(s) {
       this.sky.setSeason(s);
+      if (this.terrain && this.terrain.setSeason) this.terrain.setSeason(s);
       this.vegetation.setSeason(s);
       this.farm.setSeason(s);
       this.village.setSeason(s);

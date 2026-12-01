@@ -700,19 +700,35 @@
         this.fieldMat.color.setHex(gc);
       }
       if (this.ridgeMat) this.ridgeMat.color.setHex(key === 'winter' ? 0xcfc6b0 : 0xa89670);
-      // 秧田地面：春/夏保持插秧时的深绿；秋收后是暖金色稻茬，冬天是干枯灰褐色。
-      // 只改秧田顶点色，旱田保持原样——避免整片田被提亮（v110 的教训）。
+      // 田块地面：春/夏保持建田时的作物冠层色；秋/冬按作物换色。
+      // 顶点色是"相对草地基准色 FIELD_BASE 的倍率"，目标色除以基准色得到倍率（线性空间）。
+      // 只动田块自身的顶点色，不改材质整体色——避免整片田被提亮（v110 的教训）。
       if (this._fieldGeo && this._plotSpans) {
         const col = this._fieldGeo.attributes.color;
         const c = new THREE.Color();
-        // 目标色是"田面最终呈现色"，除以草地基准色得到顶点倍率（线性空间）
-        const target = { autumn: 0xa8894e, winter: 0x7d6a4d }[key];
+        const seasonTargets = {
+          autumn: {
+            rice: 0xa8894e,    // 收割后的金色稻茬
+            wheat: 0x5f7a3a,   // 秋播冬小麦：出苗后一片青绿
+            corn: 0x9c8448,    // 掰完棒子的枯黄玉米茬
+            rape: 0x5a7a3c,    // 油菜刚定苗，绿叶贴地
+            greens: 0x4f7038,  // 秋菜
+          },
+          winter: {
+            rice: 0x7d6a4d,    // 冬天干田
+            wheat: 0x5e6f42,   // 越冬麦苗，绿得发灰
+            corn: 0x7d6a4d,    // 冬闲地
+            rape: 0x5f6b4a,
+            greens: 0x55663f,
+          },
+        }[key];
+        const kSeason = key === 'winter' ? 0.78 : 0.82;
         for (const sp of this._plotSpans) {
-          if (!sp.p.paddy) continue;
+          const target = seasonTargets && seasonTargets[sp.p.crop];
           let r, g, b;
           if (target !== undefined) {
             c.setHex(target);
-            const k = sp.pv * (key === 'winter' ? 0.78 : 0.82);
+            const k = sp.pv * (sp.p.paddy ? kSeason : kSeason - 0.04);
             r = (c.r / FIELD_BASE.r) * k;
             g = (c.g / FIELD_BASE.g) * k;
             b = (c.b / FIELD_BASE.b) * k;
