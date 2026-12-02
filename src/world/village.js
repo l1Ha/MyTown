@@ -151,7 +151,7 @@
       }
       for (const h of households) {
         const court = B.courtyard(r, {
-          style: h.style, w: h.w, d: h.d, yardDepth: h.yardDepth,
+          style: h.style, w: h.w, d: h.d, yardDepth: h.yardDepth, open: h.full,
           spring: h.spring, outs: h.outs, awning: h.awning, dish: h.dish, hang: h.hang,
           yard: h.full ? undefined : false,        // 后排只在卫星图上看得见屋顶与院墙，省掉院内小物件
           wallMat: h.style === 'old' ? MT.M().mud : (r.chance(0.4) ? MT.M().brickGrey : MT.M().brickRed),
@@ -167,8 +167,9 @@
           MT._yardTrees = MT._yardTrees || [];
           const n = h.full ? (r.chance(0.55) ? 2 : 1) : (r.chance(0.25) ? 2 : 1);
           for (let k = 0; k < n; k++) {
-            const lx = (n === 2 ? (k ? 1 : -1) : (r.chance(0.5) ? 1 : -1)) * (4.6 + r.range(-0.4, 0.4));
-            const lz = 2.4 + r.range(-0.5, 0.5);
+            // 树往院子深处、靠山墙一侧栽：别正好堵在院门到屋门的过道上
+            const lx = (n === 2 ? (k ? 1 : -1) : (r.chance(0.5) ? 1 : -1)) * (5.2 + r.range(-0.3, 0.3));
+            const lz = 1.2 + r.range(-0.4, 0.4);
             const cos = Math.cos(h.ry), sin = Math.sin(h.ry);
             const wx = h.x + lx * cos + lz * sin;
             const wz = h.z - lx * sin + lz * cos;

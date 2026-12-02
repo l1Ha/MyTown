@@ -75,6 +75,34 @@
     out.push({ id: 'ponds', label: '任洼庄台 · 水塘', pos: [-104, 34, 92], look: [-140, 1.0, 28], fov: 58 });
     // 院落：从院门外斜看院内——正房、院墙、石磨、水缸、柴火垛、玉米架、晾衣绳
     out.push({ id: 'yard', label: '农家院落', pos: [23.0, 13.5, -22.0], look: [8.5, 0.2, -13.0], fov: 52 });
+    // 可进入民居：自动找离出生点最近的一栋开放民居，把镜头放在门内
+    (function () {
+      let best = null, bd = Infinity;
+      const wp = new THREE.Vector3();
+      if (this.village && this.village.group) {
+        this.village.group.traverse((o) => {
+          if (!o.userData || !o.userData.open || !o.userData.dims) return;
+          o.getWorldPosition(wp);
+          const dd = (wp.x - spawn.x) * (wp.x - spawn.x) + (wp.z - spawn.z) * (wp.z - spawn.z);
+          if (dd < bd) { bd = dd; best = o; }
+        });
+      }
+      if (!best) return;
+      const p = new THREE.Vector3();
+      best.getWorldPosition(p);
+      const q = new THREE.Quaternion();
+      best.getWorldQuaternion(q);
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(q);
+      const dims = best.userData.dims;
+      const inside = p.clone().addScaledVector(fwd, dims.d / 2 - 1.15);
+      const look = p.clone().addScaledVector(fwd, -dims.d / 2 + 0.95);
+      out.push({
+        id: 'indoor', label: '可进入民居 · 室内',
+        pos: [inside.x, 1.55, inside.z],
+        look: [look.x, 1.25, look.z],
+        fov: 68,
+      });
+    }).call(this);
     add(poiView(this, 'oldwell', '老井', { dist: 7, camH: 2.2, lookH: 1.3, fov: 52 }));
     add(poiView(this, 'hall', '任氏宗祠', { camH: 4.2, lookH: 3.0, fov: 60 }));
     add(poiView(this, 'school', '村小学', { camH: 4.6, lookH: 3.0, fov: 60 }));

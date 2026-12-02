@@ -392,6 +392,66 @@
     return g;
   };
 
+  /**
+   * 可通行的门框：左右门垛 + 门楣 + 门槛，中间真正留空。
+   * 与 G.door 的区别是没有堵住门洞的实心背板，门扇默认开启。
+   * h 为“门槛到门楣下沿”的净高（从门框组原点算起）。
+   */
+  G.doorFrame = function (w, h, opts = {}) {
+    const m = M();
+    const g = new THREE.Group();
+    const jamb = opts.jamb === undefined ? 0.09 : opts.jamb;
+    const depth = opts.depth === undefined ? 0.22 : opts.depth;
+    const frameMat = opts.frameMat || m.wood;
+    // 左右门垛
+    for (const sx of [-1, 1]) {
+      const j = G.box(jamb, h + 0.08, depth, frameMat, 1.0);
+      j.position.set(sx * (w / 2 + jamb / 2), (h + 0.08) / 2, 0);
+      g.add(j);
+    }
+    // 门楣
+    const lintel = G.box(w + jamb * 2 + 0.16, 0.16, depth + 0.02, opts.lintelMat || m.woodDark, 0.8);
+    lintel.position.set(0, h + 0.08, 0);
+    g.add(lintel);
+    // 门槛石
+    const sill = G.box(w + 0.24, 0.08, depth + 0.26, opts.sillMat || m.stone, 0.8);
+    sill.position.set(0, 0.04, 0);
+    g.add(sill);
+    // 门扇：默认开启，铰链在左侧
+    if (opts.leaf !== false) {
+      const leafW = w * 0.94;
+      const leafH = h * 0.97;
+      const pivot = new THREE.Group();
+      pivot.position.set(-w / 2, 0, depth / 2 + 0.02);
+      const leaf = G.box(leafW, leafH, 0.06, opts.mat || m.door, 1.0);
+      leaf.position.set(leafW / 2, leafH / 2, 0);
+      pivot.add(leaf);
+      // 门环
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 14), m.yellow);
+      ring.position.set(leafW * 0.72, h * 0.55, 0.05);
+      pivot.add(ring);
+      pivot.rotation.y = opts.openAngle === undefined ? -1.9 : opts.openAngle;
+      g.add(pivot);
+    }
+    // 春联：竖排红纸金字
+    if (opts.spring) {
+      const z = depth / 2 + 0.02;
+      const cm = G._getOpenMats();
+      const c1 = G.plane(0.3, h * 1.05, cm.coupletL, 1, 1);
+      c1.position.set(-(w / 2 + 0.32), h * 0.55, z);
+      g.add(c1);
+      const c2 = G.plane(0.3, h * 1.05, cm.coupletR, 1, 1);
+      c2.position.set(w / 2 + 0.32, h * 0.55, z);
+      g.add(c2);
+      const c3 = G.plane(w + 1.0, 0.32, cm.coupletTop, 1, 1);
+      c3.position.set(0, h + 0.42, z);
+      g.add(c3);
+    }
+    G.soft(g);
+    g.userData.doorway = { w, h };
+    return g;
+  };
+
   G.window = function (w, h, opts = {}) {
     const m = M();
     const g = new THREE.Group();
@@ -446,6 +506,43 @@
     return g;
   };
 
+  /** 可进入民居的室内共享材质（避免每家都新建一份贴图） */
+  G._openMats = null;
+  G._getOpenMats = function () {
+    if (G._openMats) return G._openMats;
+    const m = M();
+    const plaster = MT.mat.whitewash(2, 2);
+    plaster.color = new THREE.Color(0xe9e1d2);
+    const ceiling = MT.mat.whitewash(2, 2);
+    ceiling.color = new THREE.Color(0xf0e9dc);
+    const win = MT.mat.window();
+    win.emissive = new THREE.Color(0x8fb6d8);
+    win.emissiveIntensity = 0.32;
+    win.side = THREE.DoubleSide;
+    // 室内地坪偏暖灰：纯水泥在蓝色天光下会泛冷蓝，进屋像进了水窖
+    const floor = MT.mat.cement(2.5, 2.5);
+    floor.color = new THREE.Color(0xc9a070);
+    // 春联：竖排红纸金字，三张材质全村的门共用，合批后只多 3 个 draw call
+    const springOpts = { bg: '#b8342a', color: '#f7d98c', serif: true, border: false, grain: false };
+    const coupletL = MT.texture.textMat('五福临门', Object.assign({ key: 'coupletL', w: 128, h: 512, vertical: true, fontSize: 86 }, springOpts));
+    const coupletR = MT.texture.textMat('万事如意', Object.assign({ key: 'coupletR', w: 128, h: 512, vertical: true, fontSize: 86 }, springOpts));
+    const coupletTop = MT.texture.textMat('春满人间', Object.assign({ key: 'coupletTop', w: 512, h: 112, fontSize: 68 }, springOpts));
+    G._openMats = {
+      plaster,
+      ceiling,
+      floor,
+      floorOld: MT.mat.wood(2.5, 2.5),
+      win,
+      rug: MT.mat.cloth(0x8a4a3a, 2, 2),
+      lamp: MT.mat.solid(0xfff2cc, { emissive: 0xffd79a, emissiveIntensity: 1.8, roughness: 0.35 }),
+      shade: m.metalDark,
+      coupletL,
+      coupletR,
+      coupletTop,
+    };
+    return G._openMats;
+  };
+
   /* =========================================================
    *  房屋
    * ========================================================= */
@@ -462,6 +559,12 @@
     const stories = style === 'two' ? 2 : 1;
     const storyH = opts.storyH || (style === 'two' ? 3.3 : 3.15);
     const H = storyH * stories;
+    const roomH = style === 'two' ? storyH : H;
+    const open = !!opts.open;
+    const wallT = open ? 0.28 : 0;
+    const doorW = opts.doorW || (open ? 1.65 : 1.5);
+    const doorH = Math.min(2.1, storyH - 0.5);
+    const floorY = open ? 0.12 : 0.225;
     const wallMat = opts.wallMat || (style === 'old' ? m.mud : style === 'two' ? m.white : (opts.grey ? m.brickGrey : m.brickRed));
     const tileSize = style === 'old' ? 1.3 : 1.7;
 
@@ -470,7 +573,38 @@
     root.add(body);
 
     // 墙体
-    if (style === 'two') {
+    if (open) {
+      // 空腔墙体：四面薄墙围合、正面留门洞，里面才是真正能走进去的屋子
+      for (let s = 0; s < stories; s++) {
+        const y0 = storyH * s;
+        // 前墙（一层留门洞）
+        if (s === 0) {
+          const front = G.wallWithDoor(w, storyH, wallT, doorW, doorH, wallMat, tileSize);
+          front.position.set(0, y0, d / 2 - wallT / 2);
+          body.add(front);
+        } else {
+          const front = G.box(w, storyH, wallT, wallMat, tileSize);
+          front.position.set(0, y0 + storyH / 2, d / 2 - wallT / 2);
+          body.add(front);
+        }
+        // 后墙
+        const back = G.box(w, storyH, wallT, wallMat, tileSize);
+        back.position.set(0, y0 + storyH / 2, -d / 2 + wallT / 2);
+        body.add(back);
+        // 东西山墙
+        for (const sx of [-1, 1]) {
+          const side = G.box(wallT, storyH, d - wallT * 2, wallMat, tileSize);
+          side.position.set(sx * (w / 2 - wallT / 2), y0 + storyH / 2, 0);
+          body.add(side);
+        }
+        // 楼层腰线
+        if (style === 'two') {
+          const line = G.box(w + 0.06, 0.14, d + 0.06, m.white, 1.2);
+          line.position.y = storyH * (s + 1);
+          body.add(line);
+        }
+      }
+    } else if (style === 'two') {
       for (let s = 0; s < stories; s++) {
         const b = G.box(w, storyH, d, wallMat, tileSize);
         b.position.y = storyH * s + storyH / 2;
@@ -500,30 +634,126 @@
         }
       }
     }
-    // 地基
-    const base = G.box(w + 0.5, 0.35, d + 0.5, m.stone, 1.2);
-    base.position.y = 0.05;
+    // 地基（可进入的房子做矮一点，室内地坪跟门槛齐平）
+    const base = G.box(w + 0.5, open ? 0.16 : 0.35, d + 0.5, m.stone, 1.2);
+    base.position.y = open ? 0.03 : 0.05;
     body.add(base);
 
     // 门
-    const doorW = opts.doorW || 1.5;
-    const doorH = Math.min(2.1, storyH - 0.5);
-    const door = G.door(doorW, doorH, { spring: opts.spring, mat: style === 'two' ? m.metal : m.door, studs: style !== 'two' });
-    door.position.set(opts.doorX || 0, 0.2, d / 2 + 0.02);
-    body.add(door);
-    // 门前台阶
-    const steps = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const s = G.box(doorW + 1.4 + i * 0.35, 0.16, 0.32 + i * 0.16, m.cement, 1.0);
-      s.position.set(0, 0.08 + i * 0.16, 0.2 + i * 0.2);
-      steps.add(s);
+    if (open) {
+      const frame = G.doorFrame(doorW, doorH - floorY, {
+        depth: wallT + 0.08,
+        spring: opts.spring,
+        mat: style === 'two' ? m.metal : m.door,
+        openAngle: -1.9,
+      });
+      frame.position.set(opts.doorX || 0, floorY, d / 2 - wallT / 2);
+      body.add(frame);
+      // 门前两级矮台阶
+      const step1 = G.box(doorW + 1.7, 0.07, 0.46, m.cement, 1.0);
+      step1.position.set(opts.doorX || 0, 0.035, d / 2 + 0.48);
+      const step2 = G.box(doorW + 1.4, 0.07, 0.34, m.cement, 1.0);
+      step2.position.set(opts.doorX || 0, 0.075, d / 2 + 0.26);
+      G.soft(step1); G.soft(step2);
+      body.add(step1, step2);
+    } else {
+      const door = G.door(doorW, doorH, { spring: opts.spring, mat: style === 'two' ? m.metal : m.door, studs: style !== 'two' });
+      door.position.set(opts.doorX || 0, 0.2, d / 2 + 0.02);
+      body.add(door);
+      // 门前台阶
+      const steps = new THREE.Group();
+      for (let i = 0; i < 3; i++) {
+        const s = G.box(doorW + 1.4 + i * 0.35, 0.16, 0.32 + i * 0.16, m.cement, 1.0);
+        s.position.set(0, 0.08 + i * 0.16, 0.2 + i * 0.2);
+        steps.add(s);
+      }
+      steps.position.set(opts.doorX || 0, 0.02, d / 2 + 0.3);
+      G.soft(steps);
+      body.add(steps);
     }
-    steps.position.set(opts.doorX || 0, 0.02, d / 2 + 0.3);
-    G.soft(steps);
-    body.add(steps);
+
+    // 室内（真正可进入）
+    if (open) {
+      const mats = G._getOpenMats();
+      const inW = w - wallT * 2 - 0.04;
+      const inD = d - wallT * 2 - 0.04;
+      // 室内地坪
+      const floor = G.plane(inW, inD, style === 'old' ? mats.floorOld : mats.floor, inW / 1.5, inD / 1.5);
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.set(0, floorY + 0.006, 0);
+      body.add(floor);
+      // 堂屋地毯
+      const rug = G.plane(Math.min(3.2, inW * 0.48), Math.min(2.2, inD * 0.38), mats.rug, 2, 2);
+      rug.rotation.x = -Math.PI / 2;
+      rug.position.set(0, floorY + 0.012, 0.85);
+      body.add(rug);
+      // 内墙抹灰
+      const lining = 0.035;
+      const plasterH = roomH - floorY;
+      const backL = G.box(inW, plasterH, lining, mats.plaster, 2);
+      backL.position.set(0, floorY + plasterH / 2, -d / 2 + wallT + lining / 2);
+      body.add(backL);
+      for (const sx of [-1, 1]) {
+        const sideL = G.box(lining, plasterH, inD, mats.plaster, 2);
+        sideL.position.set(sx * (w / 2 - wallT - lining / 2), floorY + plasterH / 2, 0);
+        body.add(sideL);
+      }
+      const frontL = G.wallWithDoor(w - wallT * 2, plasterH, lining, doorW, doorH - floorY, mats.plaster, 2);
+      frontL.position.set(0, floorY, d / 2 - wallT - lining / 2);
+      body.add(frontL);
+      // 吊顶 + 木梁
+      const ceil = G.box(inW, 0.07, inD, mats.ceiling, 1.8);
+      ceil.position.set(0, roomH - 0.10, 0);
+      body.add(ceil);
+      for (let i = -1; i <= 1; i++) {
+        const beam = G.box(inW, 0.14, 0.14, m.woodDark, 1.0);
+        beam.position.set(0, roomH - 0.22, i * (inD / 3.2));
+        body.add(beam);
+      }
+      // 吊灯：暖光 + 灯泡
+      const cord = G.cyl(0.008, 0.008, 0.34, m.metalDark, 4);
+      cord.position.set(0, roomH - 0.28, 0);
+      body.add(cord);
+      const shade = G.cyl(0.06, 0.24, 0.16, mats.shade, 12);
+      shade.position.set(0, roomH - 0.48, 0);
+      body.add(shade);
+      const bulb = G.sphere(0.06, mats.lamp, 8);
+      bulb.position.set(0, roomH - 0.56, 0);
+      body.add(bulb);
+      const lamp = new THREE.PointLight(0xffd9a8, 9, 7.5, 2);
+      lamp.position.set(0, roomH - 0.62, 0);
+      body.add(lamp);
+      // 家具（复用公共建筑里的堂屋家具）
+      const fs = MT.public && MT.public.furniture;
+      if (fs) {
+        const hall = fs.hallSet();
+        hall.position.set(0, floorY, -d / 2 + wallT + 0.7);
+        body.add(hall);
+        const clock = fs.clock();
+        clock.position.set(-w * 0.32, floorY, -d / 2 + wallT + 0.08);
+        body.add(clock);
+        const bed = fs.bed();
+        bed.position.set(-w / 2 + wallT + 1.12, floorY, -d * 0.04);
+        bed.rotation.y = Math.PI / 2;
+        body.add(bed);
+        const cup = fs.cupboard();
+        cup.position.set(w / 2 - wallT - 0.24, floorY, d * 0.16);
+        cup.rotation.y = -Math.PI / 2;
+        body.add(cup);
+        const st1 = fs.stool();
+        st1.position.set(1.7, floorY, -d * 0.02);
+        st1.rotation.y = 0.4;
+        body.add(st1);
+        const st2 = fs.stool();
+        st2.position.set(-1.6, floorY, d * 0.08);
+        st2.rotation.y = -0.6;
+        body.add(st2);
+      }
+    }
 
     // 窗
     const winW = 1.35, winH = 1.4;
+    const winMats = open ? G._getOpenMats() : null;
     const winYs = style === 'two' ? [1.7, storyH + 1.6] : [1.75];
     for (const wy of winYs) {
       const xs = w > 9 ? [-w * 0.3, w * 0.3] : [-w * 0.26, w * 0.26];
@@ -535,6 +765,13 @@
         });
         win.position.set(x, wy, d / 2 + 0.03);
         body.add(win);
+        // 室内一侧也做一块窗：白天透进冷光，屋里才不像地窖
+        if (open && wy < 2.4) {
+          const iw = G.plane(winW * 0.78, winH * 0.78, winMats.win, 1, 1);
+          iw.rotation.y = Math.PI;
+          iw.position.set(x, wy + 0.02, d / 2 - wallT - 0.015);
+          body.add(iw);
+        }
       }
       // 侧面窗
       for (const sx of [-1, 1]) {
@@ -542,6 +779,12 @@
         win.rotation.y = sx * Math.PI / 2;
         win.position.set(sx * (w / 2 + 0.03), wy + 0.1, -d * 0.15);
         body.add(win);
+        if (open && wy < 2.4) {
+          const iw = G.plane(0.78, 0.88, winMats.win, 1, 1);
+          iw.rotation.y = sx > 0 ? -Math.PI / 2 : Math.PI / 2;
+          iw.position.set(sx * (w / 2 - wallT - 0.015), wy + 0.12, -d * 0.15);
+          body.add(iw);
+        }
       }
     }
 
@@ -629,7 +872,8 @@
       root.add(hang);
     }
 
-    root.userData.dims = { w, d, H, stories };
+    root.userData.dims = { w, d, H, stories, roomH, floorY };
+    root.userData.open = open;
     return root;
   };
 
@@ -689,16 +933,29 @@
     const roof = G.gableRoof(w + 0.8, 1.5, h + 0.5, { angle: rad(22), mat: m.tile, wallMat, eave: 0.45, tile: 1.5 });
     roof.position.z = 0;
     g.add(roof);
-    // 双扇木门
+    // 双扇木门：可进入的院子把门扇朝外敞开
     const leafW = (w - 1.32) / 2;
     for (const sx of [-1, 1]) {
-      const leaf = G.box(leafW, 2.2, 0.1, m.doorRed, 1.0);
-      leaf.position.set(sx * (leafW / 2 + 0.03), 1.1, 0);
-      g.add(leaf);
-      // 铺首
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 12), m.yellow);
-      ring.position.set(sx * 0.28, 1.2, 0.08);
-      g.add(ring);
+      if (opts.open) {
+        const pivot = new THREE.Group();
+        pivot.position.set(sx * (w / 2 - 0.66), 0, 0);
+        const leaf = G.box(leafW, 2.2, 0.1, m.doorRed, 1.0);
+        leaf.position.set(-sx * (leafW / 2), 1.1, 0);
+        pivot.add(leaf);
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 12), m.yellow);
+        ring.position.set(-sx * (leafW * 0.72), 1.2, 0.08);
+        pivot.add(ring);
+        pivot.rotation.y = sx * 1.9;
+        g.add(pivot);
+      } else {
+        const leaf = G.box(leafW, 2.2, 0.1, m.doorRed, 1.0);
+        leaf.position.set(sx * (leafW / 2 + 0.03), 1.1, 0);
+        g.add(leaf);
+        // 铺首
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.02, 6, 12), m.yellow);
+        ring.position.set(sx * 0.28, 1.2, 0.08);
+        g.add(ring);
+      }
     }
     // 门匾
     const plaque = G.box(w - 1.0, 0.5, 0.08, m.woodDark, 0.8);
@@ -871,7 +1128,7 @@
           seg2.position.set(((gateX + gHalf) + yardW / 2) / 2, 0, yMax);
           root.add(seg2);
         }
-        const gate = G.gateHouse({ spring: opts.spring, wallMat: opts.wallMat || m.brickRed });
+        const gate = G.gateHouse({ spring: opts.spring, wallMat: opts.wallMat || m.brickRed, open: opts.open });
         gate.position.set(gateX, 0, yMax);
         root.add(gate);
         root.userData.gateX = gateX;
@@ -1005,7 +1262,7 @@
     const wallMat = opts.wallMat || m.brickGrey;
     const t = 0.3;
     const g = new THREE.Group();
-    const doorW = opts.doorW || 1.6, doorH = 2.2;
+    const doorW = opts.doorW || 1.6, doorH = opts.doorH || 2.2;
 
     // 北墙（实体）
     const back = G.box(w, h, t, wallMat, 1.6);
@@ -1035,13 +1292,17 @@
       const roof = G.gableRoof(w, d, h, { angle: rad(26), mat: opts.roofMat || m.tile, wallMat, eave: 0.55, tile: 1.7 });
       g.add(roof);
     }
-    // 门框（供视觉定位）
-    const frame = G.box(doorW + 0.3, doorH + 0.2, 0.16, m.wood, 1.0);
-    frame.position.set(0, doorH / 2 + 0.1, d / 2 - 0.1);
+    // 门框：真正留出门洞，不拿实心板把门口堵死
+    const floorY = 0.12;
+    const frame = G.doorFrame(doorW, doorH - floorY, {
+      depth: t + 0.08,
+      leaf: opts.doorLeaf !== false,
+      spring: opts.spring,
+      mat: opts.doorMat || m.door,
+      openAngle: -1.9,
+    });
+    frame.position.set(0, floorY, d / 2);
     g.add(frame);
-    const lintel = G.box(doorW + 0.6, 0.36, 0.2, m.woodDark, 0.8);
-    lintel.position.set(0, doorH + 0.35, d / 2 - 0.12);
-    g.add(lintel);
     // 屋梁
     for (let i = -1; i <= 1; i++) {
       const beam = G.box(w - 0.4, 0.24, 0.24, m.wood, 1.0);
@@ -1049,7 +1310,6 @@
       G.soft(beam);
       g.add(beam);
     }
-    G.soft(frame); G.soft(lintel);
     g.userData.roomDims = { w, d, h };
     return g;
   };

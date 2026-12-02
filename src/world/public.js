@@ -220,16 +220,13 @@
     const room = B().openRoom({
       w, d, h, wallMat: m.mud, doorW: 1.7, doorH: 2.25, roof: 'none',
       floorMat: MT.mat.solid(0x8a7a60, { roughness: 1 }),
+      spring: true, doorMat: m.wood,
     });
     // 土坯墙的岁月痕迹：加一圈墙裙与裂缝
     root.add(room);
     const roof = B().gableRoof(w, d, h, { angle: rad(25), mat: m.tile, wallMat: m.mud, eave: 0.55, tile: 1.5 });
     roof.position.y = 0;
     root.add(roof);
-    // 门（半掩的木门）
-    const door = B().door(1.7, 2.25, { mat: m.wood, spring: true });
-    door.position.set(0, 0.02, d / 2 + 0.16);
-    root.add(door);
     // 窗
     for (const sx of [-1, 1]) {
       const win = B().window(1.2, 1.25, { bars: true });
