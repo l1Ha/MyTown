@@ -53,6 +53,22 @@
       for (const sx of [-1, 1]) { const st = B().box(0.045, 0.045, 0.88, m.woodDark, 0.4); st.position.set(sx * 0.46, 0.2, 0); bt.add(st); }
       bt.position.set(0, 0, 1.15);
       o.add(bt);
+      // 桌上：白瓷茶壶 + 四只茶碗
+      const teapot = g();
+      const tpBody = B().sphere(0.11, m.white, 12);
+      tpBody.scale.set(1, 0.8, 1); tpBody.position.y = 0.09; teapot.add(tpBody);
+      const tpLid = B().cyl(0.05, 0.04, 0.03, m.white, 10); tpLid.position.y = 0.18; teapot.add(tpLid);
+      const tpKnob = B().sphere(0.018, m.red, 6); tpKnob.position.y = 0.205; teapot.add(tpKnob);
+      const spout = B().cyl(0.017, 0.027, 0.16, m.white, 6);
+      spout.rotation.z = rad(40); spout.position.set(0.12, 0.12, 0); teapot.add(spout);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 5, 12, Math.PI), m.white);
+      handle.position.set(-0.1, 0.1, 0); handle.rotation.z = rad(90); teapot.add(handle);
+      teapot.position.set(0.15, 0.8, 1.02); o.add(teapot);
+      for (let i = 0; i < 4; i++) {
+        const cup = B().cyl(0.035, 0.028, 0.05, m.white, 10);
+        cup.position.set((i < 2 ? -1 : 1) * 0.3, 0.83, 1.15 + (i % 2 ? -1 : 1) * 0.3);
+        o.add(cup);
+      }
       // 太师椅 ×2：卷书搭脑 + 靠背竖枨 + 扶手 + 踏枨
       for (const sx of [-1, 1]) {
         const ch = g();
@@ -91,23 +107,37 @@
       }
       const bowl = B().cyl(0.13, 0.09, 0.07, m.white, 12);
       bowl.position.set(-0.2, 1.63, 0); o.add(bowl);
+      // 暖水瓶靠柜门一侧
+      const thermos = A.furniture.thermos();
+      thermos.position.set(0.3, 1.6, 0.02);
+      o.add(thermos);
       return MT.props.prop(o);
     },
-    /** 灶台 */
-    stove() {
+    /** 灶台：砖砌灶身 + 铁锅 + 灶膛余烬 + 烟囱（roomH 用于把烟囱接到吊顶） */
+    stove(roomH) {
       const m = M(), o = g();
-      const body = B().box(1.8, 0.8, 0.9, m.brickRed, 1.0);
+      const body = B().box(1.9, 0.8, 0.95, m.brickRed, 1.0);
       body.position.y = 0.4; o.add(body);
-      const top = B().box(1.9, 0.1, 1.0, m.cement, 0.8);
+      const top = B().box(2.0, 0.1, 1.05, m.cement, 0.8);
       top.position.y = 0.85; o.add(top);
-      const pot = B().cyl(0.34, 0.3, 0.26, m.metalDark, 16);
-      pot.position.set(-0.45, 1.0, 0); o.add(pot);
-      const pot2 = B().cyl(0.26, 0.24, 0.2, m.metalDark, 16);
-      pot2.position.set(0.45, 0.99, 0); o.add(pot2);
-      const mouth = B().box(0.7, 0.6, 0.1, m.metalDark, 0.5);
-      mouth.position.set(0, 0.35, 0.47); o.add(mouth);
-      const chimney = B().cyl(0.14, 0.14, 2.4, m.brickRed, 10);
-      chimney.position.set(-0.8, 1.2, -0.3); o.add(chimney);
+      // 灶膛口 + 炭火
+      const mouth = B().box(0.72, 0.5, 0.05, m.metalDark, 0.5);
+      mouth.position.set(0, 0.32, 0.49); o.add(mouth);
+      const ember = B().box(0.5, 0.12, 0.02, m.ember, 0.4);
+      ember.position.set(0, 0.2, 0.525); o.add(ember);
+      // 大铁锅（带木盖）+ 小锅
+      const pot = B().cyl(0.34, 0.29, 0.22, m.metalDark, 16);
+      pot.position.set(-0.45, 0.98, 0); o.add(pot);
+      const lid = B().cyl(0.33, 0.3, 0.06, m.woodDark, 16);
+      lid.position.set(-0.45, 1.11, 0); o.add(lid);
+      const knob = B().cyl(0.05, 0.06, 0.06, m.woodDark, 8);
+      knob.position.set(-0.45, 1.16, 0); o.add(knob);
+      const pot2 = B().cyl(0.27, 0.24, 0.19, m.metalDark, 16);
+      pot2.position.set(0.5, 0.975, 0); o.add(pot2);
+      // 烟囱贴墙升到吊顶
+      const rh = roomH || 2.9;
+      const chim = B().cyl(0.12, 0.15, rh, m.brickRed, 10);
+      chim.position.set(-0.82, rh / 2, -0.32); o.add(chim);
       return MT.props.prop(o);
     },
     /** 木床 */
@@ -158,6 +188,93 @@
       const glass = B().box(0.28, 0.32, 0.01, m.window, 0.3); glass.position.set(0, 1.72, 0.085); o.add(glass);
       const pend = B().box(0.02, 0.34, 0.02, m.yellow, 0.3); pend.position.set(0, 1.6, 0.06); o.add(pend);
       const bob = B().cyl(0.055, 0.055, 0.02, m.yellow, 14); bob.rotation.x = Math.PI / 2; bob.position.set(0, 1.42, 0.07); o.add(bob);
+      return MT.props.prop(o);
+    },
+    /** 暖水瓶：铁皮壳 + 红塑料盖 */
+    thermos() {
+      const m = M(), o = g();
+      const shell = B().cyl(0.075, 0.082, 0.34, m.clothRed, 12);
+      shell.position.y = 0.2; o.add(shell);
+      const base = B().cyl(0.083, 0.083, 0.03, m.steel, 12);
+      base.position.y = 0.015; o.add(base);
+      const band = B().cyl(0.079, 0.079, 0.02, m.steel, 12);
+      band.position.y = 0.13; o.add(band);
+      const cap = B().cyl(0.055, 0.062, 0.07, m.red, 12);
+      cap.position.y = 0.405; o.add(cap);
+      const handle = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.011, 5, 12, Math.PI), m.steel);
+      handle.position.set(0.083, 0.25, 0); handle.rotation.z = rad(-90); o.add(handle);
+      return MT.props.prop(o);
+    },
+    /** 水缸：鼓肚陶缸 + 水面 + 葫芦瓢 */
+    waterVat() {
+      const m = M(), o = g();
+      const R = 0.38, H = 0.82;
+      const lo = B().cyl(R * 0.7, R, H * 0.5, m.ceramic, 18);
+      lo.position.y = H * 0.25; o.add(lo);
+      const hi = B().cyl(R, R * 0.82, H * 0.46, m.ceramic, 18);
+      hi.position.y = H * 0.71; o.add(hi);
+      const rim = B().cyl(R * 0.86, R * 0.86, 0.06, m.ceramic, 18);
+      rim.position.y = H; o.add(rim);
+      const water = B().cyl(R * 0.73, R * 0.73, 0.012, m.liquid, 18);
+      water.position.y = H * 0.9; o.add(water);
+      const gourd = B().sphere(0.075, m.straw, 10);
+      gourd.scale.set(1, 0.7, 1); gourd.position.set(R * 0.3, H * 0.9, -R * 0.16); o.add(gourd);
+      const ladle = B().cyl(0.014, 0.018, 0.15, m.straw, 6);
+      ladle.rotation.z = rad(62); ladle.position.set(R * 0.3 + 0.06, H * 0.94, -R * 0.16); o.add(ladle);
+      return MT.props.prop(o);
+    },
+    /** 灶边柴垛：劈柴横码、长短不齐 */
+    firewood() {
+      const m = M(), o = g();
+      for (let row = 0; row < 3; row++) {
+        const count = row === 2 ? 2 : 3;
+        for (let i = 0; i < count; i++) {
+          const len = 0.62 + ((i + row) % 3) * 0.06;
+          const log = B().cyl(0.065, 0.075, len, (i + row) % 2 ? m.wood : m.woodDark, 7);
+          log.rotation.x = Math.PI / 2;
+          log.position.set((i - (count - 1) / 2) * 0.15, 0.075 + row * 0.125, ((i * 7 + row * 3) % 5 - 2) * 0.012);
+          o.add(log);
+        }
+      }
+      const lean = B().cyl(0.06, 0.07, 0.7, m.wood, 7);
+      lean.rotation.set(Math.PI / 2, 0, rad(16));
+      lean.position.set(0.22, 0.42, 0.24); o.add(lean);
+      return MT.props.prop(o);
+    },
+    /** 粮袋：三条蛇皮袋，一条敞开露出粮食 */
+    grainSacks() {
+      const m = M(), o = g();
+      const sack = (x, z, ry, open) => {
+        const s = g();
+        const lower = B().cyl(0.26, 0.3, 0.3, m.sack, 12); lower.position.y = 0.15; s.add(lower);
+        const belly = B().cyl(0.3, 0.27, 0.26, m.sack, 12); belly.position.y = 0.42; s.add(belly);
+        const shoulder = B().cyl(0.16, 0.3, 0.16, m.sack, 12); shoulder.position.y = 0.62; s.add(shoulder);
+        if (open) {
+          const mouth = B().cyl(0.14, 0.16, 0.05, m.sack, 12); mouth.position.y = 0.71; s.add(mouth);
+          const grain = B().cyl(0.12, 0.12, 0.03, m.grain, 12); grain.position.y = 0.745; s.add(grain);
+        } else {
+          const neck = B().cyl(0.07, 0.12, 0.1, m.sack, 10); neck.position.y = 0.73; s.add(neck);
+          const tie = B().cyl(0.075, 0.075, 0.025, m.straw, 10); tie.position.y = 0.785; s.add(tie);
+        }
+        s.position.set(x, 0, z); s.rotation.y = ry;
+        o.add(s);
+      };
+      sack(-0.28, 0.02, 0.2, false);
+      sack(0.3, 0.08, -0.3, true);
+      sack(0.02, 0.4, 0.5, false);
+      return MT.props.prop(o);
+    },
+    /** 草帽：宽檐 + 圆顶 + 红布箍 */
+    strawHat() {
+      const m = M(), o = g();
+      const brim = B().cyl(0.27, 0.27, 0.02, m.straw, 20);
+      brim.position.y = 0.01; o.add(brim);
+      const crown = B().cyl(0.12, 0.16, 0.13, m.straw, 16);
+      crown.position.y = 0.085; o.add(crown);
+      const band = B().cyl(0.135, 0.165, 0.035, m.red, 16);
+      band.position.y = 0.045; o.add(band);
+      const top = B().sphere(0.12, m.straw, 12);
+      top.scale.set(1, 0.55, 1); top.position.y = 0.16; o.add(top);
       return MT.props.prop(o);
     },
     /** 神龛 / 供桌 */

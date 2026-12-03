@@ -338,6 +338,17 @@
       grain(ctx, s, 8);
     }),
 
+    /* ---- 室内抹灰（不含墙裙渐变：贴图重复时不会在墙上留下横向灰带）---- */
+    plaster: () => tex('plaster', qsize(1024), (ctx, s) => {
+      ctx.fillStyle = '#efe9dc'; ctx.fillRect(0, 0, s, s);
+      splotch(ctx, s, 96, 22, 110, () => ['rgba(226,219,202,0.28)', 'rgba(226,219,202,0)']);
+      splotch(ctx, s, 60, 8, 46, () => ['rgba(255,253,247,0.42)', 'rgba(255,253,247,0)']);
+      // 淡淡的烟熏 / 水渍
+      splotch(ctx, s, 14, 10, 90, () => ['rgba(148,136,110,0.09)', 'rgba(148,136,110,0)']);
+      mottle(ctx, s, { alpha: 0.055, seed: 23, mode: 'multiply' });
+      grain(ctx, s, 7);
+    }),
+
     /* ---- 夯土墙（老屋土坯）---- */
     mudWall: () => tex('mudWall', qsize(1024), (ctx, s) => {
       ctx.fillStyle = '#c1a67e'; ctx.fillRect(0, 0, s, s);
@@ -1261,6 +1272,7 @@
     },
     brickGrey(rx = 1, ry = 1) { return M.bump('brickGrey', rx, ry, 0.95, 0.55); },
     whitewash(rx = 1, ry = 1) { return M.std(cloneTex('whitewash', rx, ry), { roughness: 0.9 }); },
+    plaster(rx = 1, ry = 1) { return M.std(cloneTex('plaster', rx, ry), { roughness: 0.94 }); },
     mud(rx = 1, ry = 1) { return M.bump('mudWall', rx, ry, 1.0, 0.7); },
     tile(rx = 1, ry = 1) { return M.bump('roofTile', rx, ry, 0.7, 0.9); },
     concrete(rx = 1, ry = 1) { return M.bump('concrete', rx, ry, 0.85, 0.3); },

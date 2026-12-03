@@ -100,7 +100,7 @@
         id: 'indoor', label: '可进入民居 · 室内',
         pos: [inside.x, 1.55, inside.z],
         look: [look.x, 1.25, look.z],
-        fov: 68,
+        fov: 74,
       });
     }).call(this);
     add(poiView(this, 'oldwell', '老井', { dist: 7, camH: 2.2, lookH: 1.3, fov: 52 }));

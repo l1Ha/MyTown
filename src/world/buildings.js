@@ -52,8 +52,12 @@
       clothBlue: MT.mat.solid(0x3a5f96, { roughness: 0.9, side: THREE.DoubleSide }),
       glassDark: MT.mat.solid(0x2a3a44, { roughness: 0.15, metalness: 0.5 }),
       solar: MT.mat.solid(0x1b2a3a, { roughness: 0.2, metalness: 0.6 }),
+      liquid: MT.mat.solid(0x2f4a4a, { roughness: 0.12, metalness: 0.35 }),
       ceramic: MT.mat.solid(0x4a3b2c, { roughness: 0.35 }),
       mudBrick: MT.mat.solid(0xa08a63, { roughness: 1.0 }),
+      grain: MT.mat.solid(0xd0b264, { roughness: 1.0 }),
+      sack: MT.mat.solid(0xc8b287, { roughness: 1.0 }),
+      ember: MT.mat.solid(0xff6a1a, { emissive: 0xff3d08, emissiveIntensity: 1.35, roughness: 0.8 }),
     };
     return SM;
   }
@@ -426,6 +430,16 @@
       const leaf = G.box(leafW, leafH, 0.06, opts.mat || m.door, 1.0);
       leaf.position.set(leafW / 2, leafH / 2, 0);
       pivot.add(leaf);
+      // 门面压花线：四面细边框做出凹凸感，敞开时不再是一块光板
+      const pMat = opts.panelMat || m.woodDark;
+      for (const sz of [-1, 1]) {
+        const zf = sz * 0.037;
+        const bx = leafW * 0.34, by = leafH * 0.385;
+        const pT = G.box(leafW * 0.68, 0.05, 0.014, pMat, 0.6); pT.position.set(leafW / 2, leafH / 2 + by, zf); pivot.add(pT);
+        const pB = G.box(leafW * 0.68, 0.05, 0.014, pMat, 0.6); pB.position.set(leafW / 2, leafH / 2 - by, zf); pivot.add(pB);
+        const pL = G.box(0.05, leafH * 0.77, 0.014, pMat, 0.6); pL.position.set(leafW / 2 - bx, leafH / 2, zf); pivot.add(pL);
+        const pR = G.box(0.05, leafH * 0.77, 0.014, pMat, 0.6); pR.position.set(leafW / 2 + bx, leafH / 2, zf); pivot.add(pR);
+      }
       // 门环
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.018, 6, 14), m.yellow);
       ring.position.set(leafW * 0.72, h * 0.55, 0.05);
@@ -511,10 +525,12 @@
   G._getOpenMats = function () {
     if (G._openMats) return G._openMats;
     const m = M();
-    const plaster = MT.mat.whitewash(2, 2);
-    plaster.color = new THREE.Color(0xe9e1d2);
-    const ceiling = MT.mat.whitewash(2, 2);
-    ceiling.color = new THREE.Color(0xf0e9dc);
+    // 室内抹灰：whitewash 自带“墙裙灰”渐变，按米重复时会在墙上出现一条条横向灰带；
+    // 室内改用没有墙裙的 plaster 贴图，交接处靠踢脚线收口。
+    const plaster = MT.mat.plaster(1, 1);
+    plaster.color = new THREE.Color(0xf2ecdf);
+    const ceiling = MT.mat.plaster(1, 1);
+    ceiling.color = new THREE.Color(0xf7f2e7);
     const win = MT.mat.window();
     win.emissive = new THREE.Color(0x8fb6d8);
     win.emissiveIntensity = 0.32;
@@ -527,6 +543,19 @@
     const coupletL = MT.texture.textMat('五福临门', Object.assign({ key: 'coupletL', w: 128, h: 512, vertical: true, fontSize: 86 }, springOpts));
     const coupletR = MT.texture.textMat('万事如意', Object.assign({ key: 'coupletR', w: 128, h: 512, vertical: true, fontSize: 86 }, springOpts));
     const coupletTop = MT.texture.textMat('春满人间', Object.assign({ key: 'coupletTop', w: 512, h: 112, fontSize: 68 }, springOpts));
+    // 室内年画：全村共用三张，合批后只多 3 个 draw call
+    const posterFu = MT.texture.textMat('福', {
+      key: 'posterFu', w: 512, h: 512, bg: '#c33127', color: '#f6d78a',
+      fontSize: 380, serif: true, border: false, grain: false,
+    });
+    const posterFish = MT.texture.textMat('年年有余', {
+      key: 'posterFish', w: 720, h: 420, bg: '#d84a3a', color: '#ffe6a0',
+      fontSize: 148, serif: true, border: false, grain: false,
+    });
+    const posterInk = MT.texture.textMat('山水清音', {
+      key: 'posterInk', w: 768, h: 384, bg: '#e9e5d5', color: '#2f4638',
+      fontSize: 108, serif: true, border: true, borderColor: '#8a7a5a', borderWidth: 10, grain: false,
+    });
     G._openMats = {
       plaster,
       ceiling,
@@ -539,6 +568,9 @@
       coupletL,
       coupletR,
       coupletTop,
+      posterFu,
+      posterFish,
+      posterInk,
     };
     return G._openMats;
   };
@@ -645,6 +677,7 @@
         depth: wallT + 0.08,
         spring: opts.spring,
         mat: style === 'two' ? m.metal : m.door,
+        panelMat: style === 'two' ? m.metalDark : m.woodDark,
         openAngle: -1.9,
       });
       frame.position.set(opts.doorX || 0, floorY, d / 2 - wallT / 2);
@@ -690,19 +723,29 @@
       // 内墙抹灰
       const lining = 0.035;
       const plasterH = roomH - floorY;
-      const backL = G.box(inW, plasterH, lining, mats.plaster, 2);
+      const backL = G.box(inW, plasterH, lining, mats.plaster, 2.6);
       backL.position.set(0, floorY + plasterH / 2, -d / 2 + wallT + lining / 2);
       body.add(backL);
       for (const sx of [-1, 1]) {
-        const sideL = G.box(lining, plasterH, inD, mats.plaster, 2);
+        const sideL = G.box(lining, plasterH, inD, mats.plaster, 2.6);
         sideL.position.set(sx * (w / 2 - wallT - lining / 2), floorY + plasterH / 2, 0);
         body.add(sideL);
       }
-      const frontL = G.wallWithDoor(w - wallT * 2, plasterH, lining, doorW, doorH - floorY, mats.plaster, 2);
+      const frontL = G.wallWithDoor(w - wallT * 2, plasterH, lining, doorW, doorH - floorY, mats.plaster, 2.6);
       frontL.position.set(0, floorY, d / 2 - wallT - lining / 2);
       body.add(frontL);
+      // 踢脚线：压住抹灰和地坪的接缝
+      const skH = 0.12;
+      const skB = G.box(inW, skH, 0.03, m.cement, 1.2);
+      skB.position.set(0, floorY + skH / 2, -d / 2 + wallT + lining + 0.016);
+      body.add(skB);
+      for (const sx of [-1, 1]) {
+        const skS = G.box(0.03, skH, inD, m.cement, 1.2);
+        skS.position.set(sx * (w / 2 - wallT - lining - 0.016), floorY + skH / 2, 0);
+        body.add(skS);
+      }
       // 吊顶 + 木梁
-      const ceil = G.box(inW, 0.07, inD, mats.ceiling, 1.8);
+      const ceil = G.box(inW, 0.07, inD, mats.ceiling, 2.4);
       ceil.position.set(0, roomH - 0.10, 0);
       body.add(ceil);
       for (let i = -1; i <= 1; i++) {
@@ -748,7 +791,41 @@
         st2.position.set(-1.6, floorY, d * 0.08);
         st2.rotation.y = -0.6;
         body.add(st2);
+
+        // 灶台、柴垛、水缸、粮袋：把"能进的空房子"变成真正过日子的家
+        const stove = fs.stove(roomH - floorY);
+        stove.position.set(w * 0.33, floorY, -d / 2 + wallT + 0.62);
+        body.add(stove);
+        const wood = fs.firewood();
+        wood.position.set(w / 2 - wallT - 0.42, floorY, -d / 2 + wallT + 1.9);
+        wood.rotation.y = Math.PI / 2;
+        body.add(wood);
+        const vat = fs.waterVat();
+        vat.position.set(w / 2 - wallT - 0.95, floorY, -d * 0.08);
+        body.add(vat);
+        const sacks = fs.grainSacks();
+        sacks.position.set(-w / 2 + wallT + 0.72, floorY, -d / 2 + wallT + 0.66);
+        sacks.rotation.y = 0.18;
+        body.add(sacks);
+        // 草帽挂在后墙的钉子上
+        const hat = fs.strawHat();
+        hat.position.set(-2.5, 2.02, -d / 2 + wallT + lining + 0.16);
+        hat.rotation.x = Math.PI / 2 - 0.42;
+        hat.rotation.z = 0.12;
+        body.add(hat);
       }
+      // 墙上年画：福字（斜贴）、年年有余、山水条幅
+      const fu = G.plane(0.5, 0.5, mats.posterFu, 1, 1);
+      fu.position.set(w / 2 - wallT - lining - 0.02, 2.05, 1.58);
+      fu.rotation.y = -Math.PI / 2;
+      fu.rotation.z = Math.PI / 4;
+      body.add(fu);
+      const fish = G.plane(0.82, 0.48, mats.posterFish, 1, 1);
+      fish.position.set(1.42, 2.16, -d / 2 + wallT + lining + 0.02);
+      body.add(fish);
+      const ink = G.plane(1.02, 0.5, mats.posterInk, 1, 1);
+      ink.position.set(-1.56, 2.08, -d / 2 + wallT + lining + 0.02);
+      body.add(ink);
     }
 
     // 窗
@@ -1153,7 +1230,9 @@
     root.add(path);
 
     // 附属房（兼容 village.js 使用的 `outs` 与文档里的 `outbuildings`）
-    const outs = opts.outs || opts.outbuildings || [];
+    // 可进入的院子不摆附属房：固定摆位都落在正房footprint内，实心房时代被墙挡住，
+    // 改成空腔后可进入，猪圈/鸡舍会直接长在屋里。院内已有石磨、水缸等小物件。
+    const outs = opts.open ? [] : (opts.outs || opts.outbuildings || []);
     const spots = [
       { x: yardW / 2 - 2.4, z: (yMin + yMax) / 2 + 1.0, ry: -Math.PI / 2 },
       { x: -(yardW / 2 - 2.4), z: (yMin + yMax) / 2 + 1.0, ry: Math.PI / 2 },
@@ -1194,7 +1273,9 @@
           line.position.set(-1.5, 2.4, yMax - 1.3);
           root.add(line);
         }
-        if (r.chance(0.55)) {
+        const wantRack = r.chance(0.55);
+        // 玉米架固定摆在正房后侧，实心房时被墙挡住；可进入后房内能看见它穿墙。
+        if (wantRack && !opts.open) {
           const rack = props.cornRack();
           rack.position.set(yardW / 2 - 1.4, 0, yMin + 1.4);
           root.add(rack);
@@ -1211,8 +1292,10 @@
           cart.rotation.y = r.range(-0.4, 0.4) + Math.PI;
           root.add(cart);
         }
-        if (r.chance(0.5)) {
-          const pile = props.woodpile(r.range(1.6, 2.6));
+        const wantPile = r.chance(0.5);
+        const pileLen = r.range(1.6, 2.6);
+        if (wantPile && !opts.open) {
+          const pile = props.woodpile(pileLen);
           pile.position.set(-(yardW / 2 - 1.1), 0, (yMin + yMax) / 2 - 1.6);
           root.add(pile);
         }
@@ -1222,7 +1305,8 @@
           tools.rotation.y = r.range(-0.35, 0.35);
           root.add(tools);
         }
-        if (r.chance(0.6)) {
+        const wantDogHouse = r.chance(0.6);
+        if (wantDogHouse && !opts.open) {
           const dog = props.dogHouse();
           dog.position.set(yardW / 2 - 1.3, 0, yMax - 4.2);
           root.add(dog);
@@ -1239,7 +1323,8 @@
         }
         if (r.chance(0.3)) {
           const dog = props.dog();
-          dog.position.set(-(yardW / 2 - 1.6), 0, yMin + 3.6);
+          // 可进入民居的侧院只有 2m，狗别贴着山墙站；挪到前院
+          dog.position.set(-(yardW / 2 - 1.6), 0, opts.open ? yMax - 1.5 : yMin + 3.6);
           dog.rotation.y = r.next() * Math.PI * 2;
           root.add(dog);
         }

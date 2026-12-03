@@ -162,10 +162,11 @@
         this.place(court, h.x, h.z, h.ry);
         this.zone(h.x, h.z, 9);
         // 院里的一两棵树（槐、泡桐、柿、桃）——豫南农家院子几乎没有空着的
-        // 后排虽然省掉了院内小物件，但树冠在卫星图上是看得见的，也要种
-        if (r.chance(h.full ? 0.96 : 0.78)) {
+        // 后排虽然省掉了院内小物件，但树冠在卫星图上是看得见的，也要种。
+        // 可进入民居不种：两侧院墙到山墙只有 2m，树冠必然穿墙进屋，前院又会挡住院子机位。
+        if (!h.full && r.chance(0.78)) {
           MT._yardTrees = MT._yardTrees || [];
-          const n = h.full ? (r.chance(0.55) ? 2 : 1) : (r.chance(0.25) ? 2 : 1);
+          const n = r.chance(0.25) ? 2 : 1;
           for (let k = 0; k < n; k++) {
             // 树往院子深处、靠山墙一侧栽：别正好堵在院门到屋门的过道上
             const lx = (n === 2 ? (k ? 1 : -1) : (r.chance(0.5) ? 1 : -1)) * (5.2 + r.range(-0.3, 0.3));
