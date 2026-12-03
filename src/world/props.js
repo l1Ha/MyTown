@@ -63,6 +63,76 @@
     return prop(g);
   };
 
+  /* 院内小菜畦：矮土垄 + 白菜 / 蒜苗，靠正房前墙摆，不挡门口台阶和院门小径 */
+  P.vegBed = function (opts = {}) {
+    const m = M(), g = P.g();
+    const len = opts.len || 1.7, wid = opts.wid || 0.8;
+    const crop = opts.crop || 'cabbage';
+    const soil = B().box(len, 0.16, wid, m.vegSoil, 1.0);
+    soil.position.y = 0.08;
+    soil.receiveShadow = true;
+    g.add(soil);
+    // 两侧土埂，压住贴图边缘，也像人踩出来的畦背
+    for (const sz of [-1, 1]) {
+      const e = B().box(len + 0.08, 0.07, 0.06, m.mudBrick, 0.8);
+      e.position.set(0, 0.13, sz * (wid / 2 + 0.03));
+      g.add(e);
+    }
+    for (const sx of [-1, 1]) {
+      const e = B().box(0.06, 0.07, wid, m.mudBrick, 0.8);
+      e.position.set(sx * (len / 2 + 0.03), 0.13, 0);
+      g.add(e);
+    }
+    if (crop === 'cabbage') {
+      // 两行白菜：外层深绿叶盘 + 淡黄菜心，远看是一粒粒绿点
+      const cols = Math.max(2, Math.round(len / 0.34));
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < 2; j++) {
+          const cx = -len / 2 + (i + 0.5) * (len / cols);
+          const cz = (j - 0.5) * 0.34;
+          const rr = 0.082 + ((i * 3 + j) % 3) * 0.008;
+          for (let k = 0; k < 5; k++) {
+            const a = (k / 5) * Math.PI * 2 + i * 0.7 + j * 1.3;
+            const leaf = B().sphere(rr * 0.92, m.cabbageDark, 6);
+            leaf.position.set(cx + Math.cos(a) * rr * 0.4, 0.235 + rr * 0.1, cz + Math.sin(a) * rr * 0.4);
+            leaf.scale.set(1.0, 0.38, 0.9);
+            leaf.rotation.set(Math.sin(a) * 0.35, -a, Math.cos(a) * 0.35);
+            g.add(leaf);
+          }
+          const core = B().sphere(rr, m.cabbage, 7);
+          core.position.set(cx, 0.255 + rr * 0.1, cz);
+          core.scale.set(0.88, 1.0, 0.88);
+          g.add(core);
+          const heart = B().sphere(rr * 0.5, m.cabbageCore, 6);
+          heart.position.set(cx, 0.285 + rr * 0.1, cz);
+          heart.scale.set(0.9, 1.1, 0.9);
+          g.add(heart);
+        }
+      }
+    } else {
+      // 蒜苗 / 小葱：一丛丛细叶，颜色比白菜深
+      const cols = Math.max(4, Math.round(len / 0.12));
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < 2; j++) {
+          const cx = -len / 2 + (i + 0.5) * (len / cols);
+          const cz = (j - 0.5) * 0.34;
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2 + i * 0.6 + j * 1.1;
+            const blade = new THREE.Mesh(
+              new THREE.ConeGeometry(0.018, 0.24 + ((i * 3 + k) % 4) * 0.03, 4),
+              k % 3 === 0 ? m.cabbageDark : m.scallion
+            );
+            blade.position.set(cx + Math.cos(a) * 0.03, 0.3, cz + Math.sin(a) * 0.03);
+            blade.rotation.set(Math.sin(a) * 0.18, 0, Math.cos(a) * 0.18);
+            blade.castShadow = true;
+            g.add(blade);
+          }
+        }
+      }
+    }
+    return prop(g);
+  };
+
   P.stoneMill = function () { // 石磨：木盘托 + 上下石扇（带凿齿、磨眼）+ 磨棍 + 面堆和刷子
     const m = M(), g = P.g();
     const wood = m.wood;

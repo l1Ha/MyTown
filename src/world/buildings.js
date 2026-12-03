@@ -58,6 +58,12 @@
       grain: MT.mat.solid(0xd0b264, { roughness: 1.0 }),
       sack: MT.mat.solid(0xc8b287, { roughness: 1.0 }),
       ember: MT.mat.solid(0xff6a1a, { emissive: 0xff3d08, emissiveIntensity: 1.35, roughness: 0.8 }),
+      // 院内菜畦：土壤与白菜/蒜苗共用材质，合批后只多几个 draw call
+      vegSoil: MT.mat.vegBed(),
+      cabbage: MT.mat.solid(0x86ab52, { roughness: 0.92 }),
+      cabbageDark: MT.mat.solid(0x567c39, { roughness: 0.95 }),
+      cabbageCore: MT.mat.solid(0xd6dfb4, { roughness: 0.85 }),
+      scallion: MT.mat.solid(0x4f8a3f, { roughness: 0.9 }),
     };
     return SM;
   }
@@ -1233,6 +1239,35 @@
     // 可进入的院子不摆附属房：固定摆位都落在正房footprint内，实心房时代被墙挡住，
     // 改成空腔后可进入，猪圈/鸡舍会直接长在屋里。院内已有石磨、水缸等小物件。
     const outs = opts.open ? [] : (opts.outs || opts.outbuildings || []);
+    const frontZ = -yardD / 2 + hd / 2;   // 正房前墙在院落局部坐标里的位置
+    // 院内菜畦：贴着正房前墙、分列门洞两侧，收在门口台阶与院门小径之间。
+    // 可进入的院子左右各种一畦；实心房只在避开门路的一侧种一畦，给卫星图添一点绿。
+    if (outs.length === 0 && MT.props && MT.props.vegBed) {
+      const bedZ = frontZ + 0.58;
+      // 用院落尺寸派生独立随机源，别消耗村庄主随机流，避免挪动已有道具和院树
+      const vr = new MT.RNG(
+        (Math.round(yardW * 100) * 73856093) ^
+        (Math.round(hd * 100) * 19349663) ^
+        (Math.round(yardD * 100) * 83492791) ^
+        ((opts.gateSide || 1) * 2654435761)
+      );
+      const cropA = vr.chance(0.5) ? 'cabbage' : 'scallion';
+      const cropB = cropA === 'cabbage' ? 'scallion' : 'cabbage';
+      if (opts.open) {
+        const bedR = MT.props.vegBed({ len: 1.8, wid: 0.8, crop: cropA });
+        bedR.position.set(2.62, 0, bedZ);
+        root.add(bedR);
+        // 左侧院角常有压水井，菜畦短一点，别顶到井台水槽
+        const bedL = MT.props.vegBed({ len: 1.3, wid: 0.8, crop: cropB });
+        bedL.position.set(-2.4, 0, bedZ + 0.03);
+        root.add(bedL);
+      } else {
+        const side = (opts.gateSide || 1) > 0 ? -1 : 1;
+        const bed = MT.props.vegBed({ len: 1.7, wid: 0.8, crop: cropA });
+        bed.position.set(side * 2.6, 0, bedZ);
+        root.add(bed);
+      }
+    }
     const spots = [
       { x: yardW / 2 - 2.4, z: (yMin + yMax) / 2 + 1.0, ry: -Math.PI / 2 },
       { x: -(yardW / 2 - 2.4), z: (yMin + yMax) / 2 + 1.0, ry: Math.PI / 2 },
@@ -1311,12 +1346,15 @@
           dog.position.set(yardW / 2 - 1.3, 0, yMax - 4.2);
           root.add(dog);
         }
-        // 散养的鸡
+        // 散养的鸡。可进入的院子必须圈在前院：原来的随机范围包含正房 footprint，
+        // 空腔房屋会让鸡直接站在屋里（v113 室内截图就有一只）。
         if (r.chance(0.75)) {
           const n = 2 + ((r.next() * 3) | 0);
+          const czLo = opts.open ? frontZ + 1.1 : yMin + 1.4;
+          const czHi = opts.open ? yMax - 0.7 : yMax - 1.4;
           for (let i = 0; i < n; i++) {
             const c = props.chicken(r);
-            c.position.set(r.range(-yardW / 2 + 1.4, yardW / 2 - 1.4), 0.02, r.range(yMin + 1.4, yMax - 1.4));
+            c.position.set(r.range(-yardW / 2 + 1.4, yardW / 2 - 1.4), 0.02, r.range(czLo, czHi));
             c.rotation.y = r.next() * Math.PI * 2;
             root.add(c);
           }
