@@ -416,10 +416,10 @@
       this.group.add(market);
       this.zone(-44, -14, 18);
       this.poi('market', '集市 · 逢集', '风俗', -44, -12, 9);
-      this.npc('卖菜婆婆', -46, -10, 'vendor', { lines: 'market' });
-      this.npc('李婶', -42, -20, 'vendor', { lines: 'market' });
-      this.npc('赶集的大娘', -47.6, -6.4, 'elder', { lines: 'market' });
-      this.npc('买布的小媳妇', -40.4, -16.2, 'farmer', { lines: 'market' });
+      this.npc('卖菜婆婆', -46, -10, 'vendor', { lines: 'market', female: true });
+      this.npc('李婶', -42, -20, 'vendor', { lines: 'market', female: true });
+      this.npc('赶集的大娘', -47.6, -6.4, 'elder', { lines: 'market', female: true });
+      this.npc('买布的小媳妇', -40.4, -16.2, 'farmer', { lines: 'market', female: true });
       const trike = P.tricycle(true);
       this.place(trike, -54, -12, rad(80));
       const trike2 = P.tricycle(false);
@@ -555,17 +555,17 @@
       /* ============ 10. NPC 分布 ============ */
       this.npc('王老师', 90, 6, 'teacher', { lines: 'school' });
       this.npc('任村长', 32, -48, 'cadre', { lines: 'committee' });
-      this.npc('小卖部老板娘', 44, -40, 'shopkeeper', { lines: 'shop' });
+      this.npc('小卖部老板娘', 44, -40, 'shopkeeper', { lines: 'shop', female: true });
       this.npc('赤脚医生', -18, -46, 'doctor', { lines: 'clinic' });
       this.npc('碾米的老李', 64, 22, 'miller', { lines: 'mill' });
       this.npc('下棋的爷爷', 6, -38, 'elder', { lines: 'tree' });
       this.npc('锄地的二叔', -24, 148, 'farmer', { lines: 'field' });
-      this.npc('插秧的大姐', 40, -108, 'farmer', { lines: 'paddy' });
+      this.npc('插秧的大姐', 40, -108, 'farmer', { lines: 'paddy', female: true });
       this.npc('放牛娃', 26, -92, 'child', { lines: 'buffalo' });
-      this.npc('晒粮的婶子', -10, 108, 'farmer', { lines: 'threshing' });
+      this.npc('晒粮的婶子', -10, 108, 'farmer', { lines: 'threshing', female: true });
       this.npc('赶集的爷爷', -50, -16, 'elder', { lines: 'market' });
       this.npc('玩耍的小孩', 20, 24, 'child', { lines: 'well' });
-      this.npc('织布奶奶', -16, 14, 'elder', { lines: 'loom', indoor: true });
+      this.npc('织布奶奶', -16, 14, 'elder', { lines: 'loom', indoor: true, female: true });
       this.npc('巡堤的老汉', 4, -186, 'elder', { lines: 'levee' });
 
       /* ============ 11. 炊烟 ============ */
