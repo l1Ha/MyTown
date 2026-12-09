@@ -37,6 +37,12 @@
     { x: 108, z: 196, w: 108, d: 72 },   // 村东南的杨树丰产林（整块深绿林子，参考图上最显眼的特征之一）
     { x: -240, z: 118, w: 64, d: 42 },
     { x: 258, z: -78, w: 58, d: 40 },
+    // 卫星图西侧大田里的三条窄林带：两行树成一条，俯瞰是清晰的深绿线
+    { x: -168, z: 102, w: 66, d: 11, spacing: 3.2, tint: 0.58 },
+    { x: -168, z: 86, w: 66, d: 11, spacing: 3.2, tint: 0.58 },
+    { x: -168, z: 70, w: 66, d: 11, spacing: 3.2, tint: 0.58 },
+    // 村南运河南侧的密林，接上东南丰产林
+    { x: 70, z: 166, w: 58, d: 40 },
   ];
 
   /** 到水面的"形状距离"：圆形塘=圆心距；方塘=到矩形的距离（内部为 0） */
@@ -569,21 +575,16 @@
 
       // 水塘（圆形 / 方形）
       for (const p of PONDS) {
-        // 鱼塘水面更深沉一点（养鱼塘常清塘，水色比村口塘暗）；藕塘水面上浮着绿萍，发绿
-        let wcol = p.shape === 'rect' ? 0x24494e : 0x2e5d63;
-        if (p.name === '藕塘') wcol = 0x3a6330;   // 绿萍塘：绿但发暗，不要荧光绿
-        const m = MT.mat.water(wcol, p.shape === 'rect' ? 0.72 : (p.name === '藕塘' ? 0.9 : 0.8));
-        // 圆塘压掉镜面天光：卫星图上塘水是暗绿/墨绿，不是亮青色的天空倒影
-        if (p.shape !== 'rect') {
-          if (p.name === '藕塘') {
-            m.color.setHex(0x35592c);
-            m.envMapIntensity = 0.55; m.roughness = 0.55; m.opacity = 0.92;
-          } else {
-            m.color.setHex(0x284d4c);
-            m.envMapIntensity = 0.85; m.roughness = 0.32; m.opacity = 0.86;
-          }
-          m.emissive.copy(m.color).multiplyScalar(0.05);
-        }
+        // 卫星图上塘水几乎是墨绿：方形鱼塘也压掉天光反射，不能留亮青色
+        let wcol = p.shape === 'rect' ? 0x1c3832 : 0x1f3e36;
+        if (p.name === '藕塘') wcol = 0x2b4a26;   // 绿萍塘比别塘稍绿一点
+        const m = MT.mat.water(wcol, 0.94);
+        m.color.setHex(wcol);
+        m.envMapIntensity = p.name === '藕塘' ? 0.28 : 0.16;
+        m.roughness = 0.85;
+        m.opacity = 0.96;
+        if (m.normalScale) m.normalScale.set(0.10, 0.10);
+        m.emissive.copy(m.color).multiplyScalar(0.03);
         if (p.shape === 'rect') {
           // 方塘：矩形水面（比塘底大一点，盖住边坡）+ 四周一圈塘埂
           const g = new THREE.PlaneGeometry(p.hw * 2 + 4.4, p.hd * 2 + 4.4, 10, 8);

@@ -298,7 +298,7 @@
         // 每块田一点明暗差异，避免整片田一个色（卫星图上相邻地块深浅不同）
         const pv = 0.86 + (Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1) * 0.18;
         const tint = tintOf(p.crop);
-        const mul = p.paddy ? 0.70 : 0.80;   // 秧田再压一档：卫星图上稻田是最深的绿
+        const mul = p.paddy ? 0.62 : 0.55;   // 卫星图上大田整体是深绿：田面压暗，作物点阵才不刺眼
         const cr = tint.r * pv * mul, cg = tint.g * pv * mul, cb = tint.b * pv * mul;
         // 地面（细分网格，贴合地形）
         const segX = Math.max(2, Math.round(p.w / 8)), segZ = Math.max(2, Math.round(p.d / 8));
@@ -551,8 +551,8 @@
       // 大棚集中成片（卫星图上白色棚膜是挤在一块儿的，不是东一处西一处）
       const spots = [[112, 96], [126, 106], [140, 96], [112, 118], [98, 108], [126, 128]];
       const plastic = new THREE.MeshStandardMaterial({
-        color: 0xdfe8ea, roughness: 0.35, metalness: 0.05,
-        transparent: true, opacity: 0.55, side: THREE.DoubleSide,
+        color: 0x8f9c90, roughness: 0.6, metalness: 0.02,
+        transparent: true, opacity: 0.42, side: THREE.DoubleSide,
       });
       const frameMat = MT.mat.metal(0xb8bec4, 0.4);
       for (const [bx, bz] of spots) {

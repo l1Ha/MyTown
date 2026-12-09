@@ -265,8 +265,9 @@
       /* 1.6 用材林 / 苗圃：成行成垄的深绿方块，卫星图上一眼就能认出来
        * （行距 4.6m + 树冠放大加深：丰产林俯瞰是一整块深绿，只隐约看见垄） */
       for (const b of (MT.TerrainConst.PLANTATIONS || [])) {
-        const rows = Math.max(2, Math.floor(b.d / 4.6));
-        const cols = Math.max(2, Math.floor(b.w / 4.6));
+        const spacing = b.spacing || 4.6;
+        const rows = Math.max(2, Math.floor(b.d / spacing));
+        const cols = Math.max(2, Math.floor(b.w / spacing));
         for (let i = 0; i < rows; i++) {
           for (let j = 0; j < cols; j++) {
             const x = b.x - b.w / 2 + (j + 0.5) * (b.w / cols) + r.range(-1.1, 1.1);
@@ -275,7 +276,7 @@
             if (T.slopeAt(x, z) > 0.45) continue;
             placements.push({
               key: r.chance(0.9) ? 'poplar' : 'locust',
-              x, z, s: r.range(1.0, 1.28), tint: 0.78,
+              x, z, s: r.range(1.0, 1.28), tint: b.tint || 0.78,
             });
           }
         }
