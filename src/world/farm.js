@@ -158,6 +158,13 @@
       // 按离村中心距离排序，保证近处田块优先长庄稼
       const vc = MT.TerrainConst.VILLAGE;
       this.plots.sort((a, b) => Math.hypot(a.x - vc.x, a.z - vc.z) - Math.hypot(b.x - vc.x, b.z - vc.z));
+      // 卫星图村东北有一块格外亮的绿田（绿肥/茂盛菜地），单独标出来做亮绿田面
+      let bright = null, bd = Infinity;
+      for (const p of this.plots) {
+        const d = Math.hypot(p.x - 125, p.z + 1);
+        if (d < bd) { bd = d; bright = p; }
+      }
+      if (bright && bd < 18) bright.bright = true;
     }
 
     /* ---------------- 作物实例集合 ---------------- */
@@ -184,6 +191,7 @@
       const total = { rice: 0, wheat: 0, corn: 0, rape: 0, greens: 0 };
       const perCrop = {};
       for (const p of this.plots) {
+        if (p.bright) continue;   // 亮绿田只保留田面，不长成点阵
         const c = CROPS[p.crop];
         perCrop[p.crop] = perCrop[p.crop] || [];
         perCrop[p.crop].push(p);
@@ -298,7 +306,7 @@
         // 每块田一点明暗差异，避免整片田一个色（卫星图上相邻地块深浅不同）
         const pv = 0.86 + (Math.abs(Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453) % 1) * 0.18;
         const tint = tintOf(p.crop);
-        const mul = p.paddy ? 0.62 : 0.55;   // 卫星图上大田整体是深绿：田面压暗，作物点阵才不刺眼
+        const mul = p.bright ? 1.30 : p.paddy ? 0.62 : 0.55;   // 卫星图上大田整体是深绿，唯独村东北那块是亮绿
         const cr = tint.r * pv * mul, cg = tint.g * pv * mul, cb = tint.b * pv * mul;
         // 地面（细分网格，贴合地形）
         const segX = Math.max(2, Math.round(p.w / 8)), segZ = Math.max(2, Math.round(p.d / 8));
